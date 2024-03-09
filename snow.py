@@ -153,19 +153,19 @@ class shootingstar(field) :
     nrow = 7
 
     _row1_0 = "            *    .      .  "
-    _row2_0 = "      *          . |       "
+    _row2_0 = "      *          . '       "
     _row3_0 = "     * .  *   *   \\|/      "
     _row4_0 = "  * .  *  . ------>*<--   ."
-    _row5_0 = "*  *.  .   *      /|\\      "
+    _row5_0 = "*  *.  .   *       |\\      "
     _row6_0 = "        *    .   ' |     * "
-    _row7_0 = "                   '       "
+    _row7_0 = "                           "
 
     _row1_1 = "        *        .     .   "
     _row2_1 = "            *      | .     "
-    _row3_1 = "     *   *    *   \\|/      "
-    _row4_1 = "* * .   * . ------>*<-- .  "
+    _row3_1 = "     *   *    *   \\|       "
+    _row4_1 = "* * .   * .   ---->*<-- .  "
     _row5_1 = "   *  .  *   *    /|\\      "
-    _row6_1 = "          * .      | '  *  "
+    _row6_1 = "          * .      . '  *  "
     _row7_1 = "                 *         "
 
     def __init__(self, x, y) :
@@ -276,11 +276,11 @@ class snowfield(field) :
     def let_it_snow(self) :
         nrow_sky = self.nrow - 1
 
-        # santa rides along
-        self._move_obj(self._santa)
-
         # shooting star crosses
         self._move_obj(self._shootingstar)
+
+        # santa rides along
+        self._move_obj(self._santa)
 
         # erase trails of moving objects
         for row in range(nrow_sky) :
