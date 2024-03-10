@@ -34,17 +34,12 @@ class field :
 class snowflake(field) :
     ncol = 1
     nrow = 1
+    character = '❄'
 
     def __init__(self, x, y) :
         super().__init__()
         self.melted = False
         self._pos = np.array([x, y])
-
-    def x(self) :
-        return self._pos[0]
-
-    def y(self) :
-        return self._pos[1]
 
     def fall(self, ymax) :
         self._pos += np.array([0, 1])
@@ -52,9 +47,28 @@ class snowflake(field) :
             self.melted = True
 
 
+class present(field) :
+    ncol = 1
+    nrow = 1
+    character = '☐'
+
+    def __init__(self, santa, diff) :
+        super().__init__()
+        self.delivered = False
+        x = santa.x() + santa.hand[0] + diff
+        y = santa.y() + santa.hand[1]
+        self._pos = np.array([x, y])
+
+    def fall(self, ymax) :
+        self._pos += np.array([0, 1])
+        if self._pos[1] + 1 > ymax :
+            self.delivered = True
+
+
 class house(field) :
     ncol = 12
     nrow = 5
+    chimney = np.array([3, 2])
 
     _row1 = "   /        "
     _row2 = "  ((        "
@@ -117,6 +131,7 @@ class santa(field) :
     ncol = 42
     nrow = 4
     speed = -3
+    hand = np.array([33, 2])
     nose = np.array([0, 2])
 
     _row1 = "                                   _ ,.W, "
@@ -339,6 +354,7 @@ class snowfield(field) :
     def __init__(self) :
         self._snowflakes = []
         self._santa = []
+        self._presents = []
         self._shootingstar = []
         self._laser = []
         self._explosion = []
@@ -346,10 +362,11 @@ class snowfield(field) :
         self._trees = []
         self._snowmen = []
         super().__init__()
+
         for row in range(self.nrow - 1) :
             for col in range(self.ncol) :
                 if get_random_result(self.snow_density) :
-                    self._field[row][col] = '❄'
+                    self._field[row][col] = snowflake.character
                     self._snowflakes.append(snowflake(col, row))
         for col in range(self.ncol) :
             self._field[self.nrow - 1][col] = '_'
@@ -381,6 +398,15 @@ class snowfield(field) :
         # santa rides along
         self._move_obj(self._santa)
 
+        # santa drops a present
+        for san in self._santa :
+            handpos = san.x() + santa.hand[0]
+            for hou in self._houses :
+                chimneypos = hou.x() + house.chimney[0]
+                diff = chimneypos - handpos
+                if diff < abs(santa.speed) and diff >= 0 :
+                    self._presents.append(present(san, diff))
+
         # shooting star on collision course with santa?
         if self._check_collision_course() :
             self._fire_laser()
@@ -401,12 +427,21 @@ class snowfield(field) :
                 self._snowflakes.remove(flake)
             else :
                 if not self._cell_is_occupied(flake.y(), flake.x()) :
-                    self._field[flake.y(), flake.x()] = '❄'
+                    self._field[flake.y(), flake.x()] = snowflake.character
+
+        # presents fall until they are delivered
+        for pres in self._presents :
+            pres.fall(nrow_sky)
+            if pres.delivered :
+                self._presents.remove(pres)
+            else :
+                if not self._occupied_by_object(pres.x(), pres.y(), self._houses) :
+                    self._field[pres.y(), pres.x()] = present.character
 
         # make some fresh snow
         for col in range(self.ncol) :
             if get_random_result(self.snow_density) :
-                self._field[0][col] = '❄'
+                self._field[0][col] = snowflake.character
                 self._snowflakes.append(snowflake(col, 0))
 
         # ask if santa wants to come
@@ -502,7 +537,7 @@ class snowfield(field) :
             
 
     def __str__(self) :
-        print("\033[" + str(self.nrow + 3) + "A")
+        # print("\033[" + str(self.nrow + 3) + "A")
         for row in range(self.nrow) :
             for col in range(self.ncol) :
                 print(self._field[row][col], end='')
