@@ -116,6 +116,8 @@ class snowman(field):
 class santa(field) :
     ncol = 42
     nrow = 4
+    speed = -3
+    nose = np.array([0, 2])
 
     _row1 = "                                   _ ,.W, "
     _row2 = " \)      \)      \)      \)       {\\'* , ;"
@@ -135,7 +137,7 @@ class santa(field) :
         self._field[3,:] = np.array(list(self._row4_0))
 
     def move(self) :
-        self._pos[0] -= 3
+        self._pos[0] += self.speed
         self._stance = (self._stance+1) % 2
 
         if self._stance == 0 :
@@ -151,6 +153,8 @@ class santa(field) :
 class shootingstar(field) :
     ncol = 27
     nrow = 7
+    speed = 4
+    center = np.array([19, 3])
 
     _row1_0 = "            *    .      .  "
     _row2_0 = "      *          . '       "
@@ -177,7 +181,7 @@ class shootingstar(field) :
         self._set_stance1()
 
     def move(self) :
-        self._pos[0] += 4
+        self._pos[0] += self.speed
         self._stance = (self._stance+1) % 2
 
         if self._stance == 0 :
@@ -208,10 +212,92 @@ class shootingstar(field) :
         self._field[6,:] = np.array(list(self._row7_1))
 
 
+class explosion(field) :
+    ncol = 14
+    nrow = 7
+    vanished = False
+    center = np.array([7, 3])
+
+    _row1_0 = "              "
+    _row2_0 = "              "
+    _row3_0 = "      \|/     "
+    _row4_0 = "     -> <-    "
+    _row5_0 = "      /|\     "
+    _row6_0 = "              "
+    _row7_0 = "              "
+
+    _row1_1 = "              "
+    _row2_1 = "   . \ | / .  "
+    _row3_1 = "    ` \ / ´   "
+    _row4_1 = "   -       -  "
+    _row5_1 = "    ´ / \ `   "
+    _row6_1 = "  ´  / | \  ` "
+    _row7_1 = "              "
+
+    _row1_2 = "    \     /   "
+    _row2_2 = "   .       .  "
+    _row3_2 = "              "
+    _row4_2 = "--          --"
+    _row5_2 = "              "
+    _row6_2 = "  ´         ` "
+    _row7_2 = "    /     \   "
+
+    def __init__(self, shootingstar) :
+        super().__init__()
+        x = shootingstar.x() + (shootingstar.center[0] - self.center[0])
+        y = shootingstar.y() + (shootingstar.center[1] - self.center[1])
+        self._pos = np.array([x, y])
+        self._stance = 0
+
+    def move(self) :
+        self._stance += 1
+
+        if self._stance == 1 :
+            self._set_stance1()
+        if self._stance == 2 :
+            self._pos[0] += shootingstar.speed
+            self._set_stance2()
+        if self._stance == 3 :
+            self._pos[0] += shootingstar.speed
+            self._set_stance3()
+
+    def check_vanished(self, parentfield) :
+        if self._stance > 3 :
+            self.vanished = True
+
+    def _set_stance1(self) :
+        self._field[0,:] = np.array(list(self._row1_0))
+        self._field[1,:] = np.array(list(self._row2_0))
+        self._field[2,:] = np.array(list(self._row3_0))
+        self._field[3,:] = np.array(list(self._row4_0))
+        self._field[4,:] = np.array(list(self._row5_0))
+        self._field[5,:] = np.array(list(self._row6_0))
+        self._field[6,:] = np.array(list(self._row7_0))
+
+    def _set_stance2(self) :
+        self._field[0,:] = np.array(list(self._row1_1))
+        self._field[1,:] = np.array(list(self._row2_1))
+        self._field[2,:] = np.array(list(self._row3_1))
+        self._field[3,:] = np.array(list(self._row4_1))
+        self._field[4,:] = np.array(list(self._row5_1))
+        self._field[5,:] = np.array(list(self._row6_1))
+        self._field[6,:] = np.array(list(self._row7_1))
+
+    def _set_stance3(self) :
+        self._field[0,:] = np.array(list(self._row1_2))
+        self._field[1,:] = np.array(list(self._row2_2))
+        self._field[2,:] = np.array(list(self._row3_2))
+        self._field[3,:] = np.array(list(self._row4_2))
+        self._field[4,:] = np.array(list(self._row5_2))
+        self._field[5,:] = np.array(list(self._row6_2))
+        self._field[6,:] = np.array(list(self._row7_2))
+
+
 class laser(field) :
     nrow = 1
     ncol = 0
-    speed = 7
+    speed = 15
+    triggerdist = 60
     hit = False
 
     def __init__(self, santa) :
@@ -225,9 +311,9 @@ class laser(field) :
     def update(self, santa, shootingstar) :
         self.ncol += self.speed
 
-        maxlen = santa.x() - shootingstar.x() + 7
-        if self.ncol > maxlen :
-            self.ncol = maxlen
+        maxlen = santa.x() + santa.nose[0] - shootingstar.x() - shootingstar.center[0]
+        if self.ncol >= maxlen :
+            self.ncol = max(maxlen, 0)
             self.hit = True
 
         self.__init__(santa)
@@ -240,15 +326,12 @@ class laser(field) :
         self._field[0,:] = np.array(list(row))
 
 
-        # ncol = santa.get_pos()[0] - (shootingstar.get_pos[0] + shootingstar.ncol - 7)
-
-
 class snowfield(field) :
     ncol, nrow = shutil.get_terminal_size((50,20))
     nrow -= 2
     snow_density = 0.01
-    santa_prob = 0.1
-    shootingstar_prob = 1
+    santa_prob = 0.02
+    shootingstar_prob = 0.02
     house_density = 0.05
     tree_density = 0.03
     snowman_density = 0.02
@@ -258,6 +341,7 @@ class snowfield(field) :
         self._santa = []
         self._shootingstar = []
         self._laser = []
+        self._explosion = []
         self._houses = []
         self._trees = []
         self._snowmen = []
@@ -274,40 +358,19 @@ class snowfield(field) :
                 if not self._cell_is_occupied(self.nrow-2, col) :
                     self._houses.append(house(col, self.nrow-house.nrow))
         for hou in self._houses :
-            housefield = hou.get_field()
-            rows, cols = np.shape(housefield)
-            for col in range(cols) :
-                for row in range(rows) :
-                    col_ = hou.x() + col
-                    row_ = hou.y() + row
-                    if col_ < len(self._field[0,:]) and col_ >= 0 and row_ < len(self._field[:,0]) and row_ >= 0 :
-                        self._field[row_][col_] = housefield[row][col]
+            self._draw_object(hou)
         for col in range(self.ncol - tree.ncol) :
             if get_random_result(self.tree_density) :
                 if not self._cell_is_occupied(self.nrow-2, col) and not self._cell_is_occupied(self.nrow-2, col+tree.ncol) :
                     self._trees.append(tree(col, self.nrow-tree.nrow))
         for tre in self._trees :
-            treefield = tre.get_field()
-            rows, cols = np.shape(treefield)
-            for col in range(cols) :
-                for row in range(rows) :
-                    col_ = tre.x() + col
-                    row_ = tre.y() + row
-                    if col_ < len(self._field[0,:]) and col_ >= 0 and row_ < len(self._field[:,0]) and row_ >= 0 :
-                        self._field[row_][col_] = treefield[row][col]
+            self._draw_object(tre)
         for col in range(self.ncol - snowman.ncol) :
             if get_random_result(self.snowman_density) :
                 if not self._cell_is_occupied(self.nrow-2, col) and not self._cell_is_occupied(self.nrow-2, col+snowman.ncol) :
                     self._snowmen.append(snowman(col, self.nrow-snowman.nrow))
         for sno in self._snowmen :
-            snowmanfield = sno.get_field()
-            rows, cols = np.shape(snowmanfield)
-            for col in range(cols) :
-                for row in range(rows) :
-                    col_ = sno.x() + col
-                    row_ = sno.y() + row
-                    if col_ < len(self._field[0,:]) and col_ >= 0 and row_ < len(self._field[:,0]) and row_ >= 0 :
-                        self._field[row_][col_] = snowmanfield[row][col]
+            self._draw_object(sno)
 
     def let_it_snow(self) :
         nrow_sky = self.nrow - 1
@@ -321,6 +384,9 @@ class snowfield(field) :
         # shooting star on collision course with santa?
         if self._check_collision_course() :
             self._fire_laser()
+
+        # shooting star explodes
+        self._move_obj(self._explosion)
 
         # erase trails of moving objects
         for row in range(nrow_sky) :
@@ -347,14 +413,14 @@ class snowfield(field) :
         if len(self._santa) == 0 and get_random_result(self.santa_prob) :
             if self.nrow < santa.nrow + 7 or self.ncol < santa.ncol + 8 :
                 pass
-            y_start = 31 # rnd.randint(1, self.nrow - (santa.nrow + 6))
+            y_start = rnd.randint(1, self.nrow - (santa.nrow + 6))
             self._santa.append(santa(self.ncol, y_start))
 
         # is there a shooting star?
         if len(self._shootingstar) == 0 and get_random_result(self.shootingstar_prob) :
             if self.nrow < shootingstar.nrow + 7 or self.ncol < shootingstar.ncol + 8 :
                 pass
-            y_start = 30 # rnd.randint(1, self.nrow - (shootingstar.nrow + 6))
+            y_start = rnd.randint(1, self.nrow - (shootingstar.nrow + 6))
             self._shootingstar.append(shootingstar(-shootingstar.ncol, y_start))
 
     def _cell_is_occupied(self, y, x) :
@@ -364,6 +430,7 @@ class snowfield(field) :
         if self._occupied_by_object(x, y, self._santa) or \
             self._occupied_by_object(x, y, self._shootingstar) or \
             self._occupied_by_object(x, y, self._laser) or \
+            self._occupied_by_object(x, y, self._explosion) or \
             self._occupied_by_object(x, y, self._trees) or \
             self._occupied_by_object(x, y, self._snowmen) :
             return True
@@ -383,12 +450,12 @@ class snowfield(field) :
     def _move_obj(self, objects) :
         for obj in objects :
             obj.move()
+            self._check_vanished(obj)
+
             if obj.vanished :
                 objects.remove(obj)
             else :
                 self._draw_object(obj)
-
-            self._check_vanished(obj)
 
     def _draw_object(self, object) :
         objfield = object.get_field()
@@ -407,8 +474,9 @@ class snowfield(field) :
     def _check_collision_course(self) :
         for san in self._santa :
             for sho in self._shootingstar :
-                if san.y() - sho.y() <= 2 and \
-                   san.y() - sho.y() >= 0 :
+                if san.y() + san.nose[1] - sho.y() - sho.center[1] < 2 and \
+                   san.y() + san.nose[1] - sho.y() - sho.center[1] > -2 and \
+                   san.x() - sho.x() - sho.ncol < laser.triggerdist :
                     return True
 
         return False
@@ -417,6 +485,8 @@ class snowfield(field) :
         if len(self._laser) > 0 :
             for las in self._laser :
                 if las.hit :
+                    for sho in self._shootingstar :
+                        self._explosion.append(explosion(sho))
                     self._laser.clear()
                     self._shootingstar.clear()
                 else :
