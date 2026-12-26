@@ -547,6 +547,8 @@ class snowfield(field) :
 
 
 def main() :
+    # Don't rely on the system locale (may be latin-1 or ASCII): always emit UTF-8
+    sys.stdout.reconfigure(encoding='utf-8')
     sf = snowfield()
     print(sf)
 
